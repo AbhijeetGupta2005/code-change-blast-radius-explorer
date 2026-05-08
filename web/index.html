@@ -1,0 +1,267 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blast Radius Explorer</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <section class="hero">
+      <article class="hero-card">
+        <p class="eyebrow">Local Browser App</p>
+        <div class="hero-copy">
+          <h1>Turn a code change into an impact story.</h1>
+          <p>Load a codebase, mark the files that changed, and inspect the likely fallout through areas, tests, paths, and a live graph view. No extra dependencies, no setup treadmill.</p>
+        </div>
+        <div class="hero-pills">
+          <span class="pill">Live file picker</span>
+          <span class="pill">Shortest path explanations</span>
+          <span class="pill">One-click HTML report download</span>
+        </div>
+      </article>
+
+      <aside class="hero-side">
+        <article class="metric-card">
+          <p class="metric-label">Ready To Scan</p>
+          <p class="metric-value" id="scan-file-count">0 files</p>
+          <p id="scan-root-label">Pick a root folder and load its source files.</p>
+        </article>
+        <div class="micro-grid">
+          <article class="micro-card">
+            <p class="metric-label">Selected Changes</p>
+            <strong id="selected-count">0</strong>
+            <p>Files currently marked as changed.</p>
+          </article>
+          <article class="micro-card">
+            <p class="metric-label">Areas</p>
+            <strong id="area-count">0</strong>
+            <p>Top-level folders detected in the scan.</p>
+          </article>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card">
+      <div class="toolbar-grid">
+        <div>
+          <label class="field-label" for="root-input">Codebase Root</label>
+          <input id="root-input" type="text" autocomplete="off" placeholder="Enter a folder path to scan">
+        </div>
+        <div class="button-row">
+          <button class="button button-ghost" id="demo-root-button" type="button">Use Default Root</button>
+          <button class="button button-primary" id="load-files-button" type="button">Load Files</button>
+        </div>
+      </div>
+      <div class="meta-strip" id="scan-stats-strip">
+        <span class="mini-pill">Waiting for a scan...</span>
+      </div>
+      <p class="status-line" id="scan-status"></p>
+    </section>
+
+    <section class="controls-grid">
+      <article class="card file-browser">
+        <div class="card-header">
+          <div>
+            <h2>Source Files</h2>
+            <p>Search the scanned tree and click files to mark them as changed.</p>
+          </div>
+        </div>
+        <div class="meta-row" style="margin-top: 16px;">
+          <div style="flex: 1 1 260px;">
+            <label class="field-label" for="file-search-input">Filter Files</label>
+            <input id="file-search-input" type="text" autocomplete="off" placeholder="Search by path or area">
+          </div>
+        </div>
+        <div class="file-list" id="file-list">
+          <div class="empty">Load files to start exploring the codebase.</div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>Changed Files</h2>
+            <p>Pick files from the left or edit this list manually. Use one path per line.</p>
+          </div>
+        </div>
+        <textarea id="changed-files-input" placeholder="services/auth.py&#10;db/store.py"></textarea>
+        <p class="selection-note" id="selection-note">No files selected yet.</p>
+
+        <div class="options-row">
+          <div class="inline-field">
+            <label class="field-label" for="max-distance-input">Max Distance</label>
+            <input id="max-distance-input" type="number" min="0" step="1" placeholder="No limit">
+          </div>
+        </div>
+
+        <div class="button-row">
+          <button class="button button-ghost" id="clear-selection-button" type="button">Clear Selection</button>
+          <button class="button button-primary" id="analyze-button" type="button">Analyze Blast Radius</button>
+          <button class="button button-ghost" id="download-json-button" type="button" disabled>Download JSON</button>
+          <button class="button button-secondary" id="download-report-button" type="button" disabled>Download HTML Report</button>
+        </div>
+
+        <p class="status-line" id="analysis-status"></p>
+      </article>
+    </section>
+
+    <section id="results-shell" class="hidden">
+      <div id="missing-callout" class="hidden"></div>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>View Controls</h2>
+            <p>Filter the blast radius and switch between file-level and area-level graph views.</p>
+          </div>
+        </div>
+        <div class="result-controls" style="margin-top: 16px;">
+          <div>
+            <label class="field-label" for="result-search-input">Search Impacted Files</label>
+            <input id="result-search-input" type="text" autocomplete="off" placeholder="Search file paths or areas">
+          </div>
+          <div>
+            <label class="field-label" for="area-filter-select">Area Filter</label>
+            <select id="area-filter-select">
+              <option value="__all__">All areas</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="graph-mode-select">Graph Mode</label>
+            <select id="graph-mode-select">
+              <option value="files">File graph</option>
+              <option value="areas">Area graph</option>
+            </select>
+          </div>
+          <label class="checkbox-field" for="hide-tests-checkbox">
+            <input id="hide-tests-checkbox" type="checkbox">
+            <span>Hide tests</span>
+          </label>
+          <label class="checkbox-field" for="simplify-graph-checkbox">
+            <input id="simplify-graph-checkbox" type="checkbox">
+            <span>Simplify graph</span>
+          </label>
+        </div>
+        <p class="subtle-note" id="view-summary">Showing the full impact set.</p>
+      </section>
+
+      <div class="stats-grid" id="stats-grid"></div>
+
+      <section class="results-grid">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>Impacted Areas</h2>
+              <p>Grouped by top-level folder so you can spot the broadest blast zones quickly.</p>
+            </div>
+          </div>
+          <div class="area-grid" id="area-grid"></div>
+        </article>
+
+        <div class="stack">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Likely Tests To Rerun</h2>
+                <p>Tests reached by reverse dependency traversal.</p>
+              </div>
+            </div>
+            <ul class="list-clean" id="tests-list"></ul>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Coupled Clusters</h2>
+                <p>Strongly connected components that can amplify change risk.</p>
+              </div>
+            </div>
+            <ul class="list-clean" id="clusters-list"></ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Impact Graph</h2>
+            <p>Columns show how far each file is from the original change.</p>
+          </div>
+        </div>
+
+        <div class="graph-layout" style="margin-top: 16px;">
+          <div>
+            <div class="graph-stage">
+              <svg id="impact-graph" role="img" aria-label="Impact graph"></svg>
+            </div>
+            <div class="legend">
+              <span><span class="legend-dot dot-change"></span>changed file</span>
+              <span><span class="legend-dot dot-impacted"></span>impacted file</span>
+              <span><span class="legend-dot dot-test"></span>likely test</span>
+              <span><span class="legend-dot dot-cycle"></span>cycle member</span>
+            </div>
+          </div>
+
+          <aside class="detail-card">
+            <h3 id="detail-title">Select a file card</h3>
+            <p class="detail-meta" id="detail-meta">Hover the graph to inspect a file and its shortest propagation path.</p>
+            <div class="detail-grid">
+              <div class="detail-box">
+                <p class="label">Risk Score</p>
+                <p class="value" id="detail-risk">-</p>
+              </div>
+              <div class="detail-box">
+                <p class="label">Distance</p>
+                <p class="value" id="detail-distance">-</p>
+              </div>
+              <div class="detail-box">
+                <p class="label">Dependents</p>
+                <p class="value" id="detail-dependents">-</p>
+              </div>
+              <div class="detail-box">
+                <p class="label">Dependencies</p>
+                <p class="value" id="detail-dependencies">-</p>
+              </div>
+            </div>
+            <div class="path-box">
+              <p class="label">Shortest Propagation Path</p>
+              <code id="detail-path">-</code>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Impacted Files</h2>
+            <p>Full file-level breakdown with paths and risk markers.</p>
+          </div>
+        </div>
+        <div class="table-wrap" style="margin-top: 16px;">
+          <table>
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Area</th>
+                <th>Distance</th>
+                <th>Risk</th>
+                <th>Dependents</th>
+                <th>Deps</th>
+                <th>Kind</th>
+                <th>Shortest Path</th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
+

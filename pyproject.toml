@@ -1,0 +1,15 @@
+[project]
+name = "code-change-blast-radius-explorer"
+version = "0.1.0"
+description = "A dependency-graph tool that estimates the blast radius of code changes."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [
+  { name = "Code Change Blast-Radius Explorer contributors" }
+]
+keywords = ["dependency-graph", "dsa", "testing", "static-analysis", "blast-radius"]
+
+[project.urls]
+Homepage = "https://github.com/AbhijeetGupta2005/code-change-blast-radius-explorer"
+Issues = "https://github.com/AbhijeetGupta2005/code-change-blast-radius-explorer/issues"
